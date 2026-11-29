@@ -330,23 +330,27 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 else if (svc.consecFail.value >= 3)
                   _offlineBar(cs),
                 Expanded(
-                  child: (svc.msgs.value.isEmpty && svc.friendRooms.isEmpty)
-                      ? const ChatEmpty(
-                          title: 'Abhi koi chat nahi',
-                          text: 'Admin ko message karein ya dost add karein',
-                          greeting: null,
-                        )
-                      : SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _adminRow(cs, on, last, badge),
-                              const SizedBox(height: 14),
-                              _friendList(cs),
-                            ],
-                          ),
-                        ),
+                  // Admin chat HAMESHA top par pinned — naya user (koi message
+                  // na ho) bhi admin row dekhta hai. ChatEmpty sirf dost list
+                  // ke liye (jab na messages na dost hon).
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _adminRow(cs, on, last, badge),
+                        const SizedBox(height: 14),
+                        if (svc.friendRooms.isEmpty && svc.msgs.value.isEmpty)
+                          const ChatEmpty(
+                            title: 'Abhi koi chat nahi',
+                            text: 'Admin ko message karein ya dost add karein',
+                            greeting: null,
+                          )
+                        else
+                          _friendList(cs),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
