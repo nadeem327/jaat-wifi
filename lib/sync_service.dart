@@ -218,6 +218,9 @@ class SyncService {
 
   /// Chat list se delete: room local se hatao aur dobara sync se wapas na aaye.
   Future<void> deleteFriendChat(String roomId) async {
+    // Admin chat kabhi delete nahi hoti — dost add/delete ke chakkar mein
+    // admin room `_deletedRooms` mein aa kar gayab na ho jaye.
+    if (roomId == session?.roomId) return;
     final fr = friendRooms.remove(roomId);
     _deletedRooms.add(roomId);
     _extraRooms.remove(roomId);
@@ -812,7 +815,13 @@ class SyncService {
 
   // naya friend room register -> filter widen + history load + _since reset.
   FriendRoom? _registerFriendRoom(String roomId, {String? friendId}) {
-    if (session == null || _deletedRooms.contains(roomId)) return null;
+    // Admin room kabhi friend list me nahi aana chahiye — warna dost add/delete
+    // ke chakkar mein admin chat bhi gayab/dup ho sakti hai.
+    if (session == null ||
+        _deletedRooms.contains(roomId) ||
+        roomId == session!.roomId) {
+      return null;
+    }
     var fr = friendRooms[roomId];
     if (fr == null) {
       final fid = (friendId ?? '').trim();
