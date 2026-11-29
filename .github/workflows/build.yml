@@ -1,0 +1,213 @@
+name: Build APK
+
+run-name: >-
+  Build APK · ${{ github.ref_name }} · ${{ github.event.inputs.note || github.event.head_commit.message || github.ref_name }}
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      note:
+        description: 'Run label (what changed) — required'
+        required: true
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate platform scaffolding
+        run: |
+          flutter config --no-analytics
+          flutter create . --org com.jaatwifi --project-name exp
+          # flutter create adds a test referencing MyApp which we don't have; remove it
+          rm -f test/widget_test.dart || true
+
+      - name: Patch Android config (package, label, INTERNET, cleartext)
+        run: |
+          APPMANIFEST=android/app/src/main/AndroidManifest.xml
+          # label -> "JAAT WiFi"
+          sed -i 's/android:label="[^"]*"/android:label="JAAT WiFi"/' "$APPMANIFEST"
+          # applicationId -> official com.jaat.wifi (Dart package "exp" unchanged)
+          G=android/app/build.gradle.kts
+          [ -f "$G" ] || G=android/app/build.gradle
+          sed -i 's/applicationId = "com.jaatwifi.exp"/applicationId = "com.jaat.wifi"/' "$G"
+          sed -i 's/applicationId "com.jaatwifi.exp"/applicationId "com.jaat.wifi"/' "$G"
+          grep -n 'applicationId' "$G"
+          # add INTERNET permission + cleartext
+          if ! grep -q 'android.permission.INTERNET' "$APPMANIFEST"; then
+            sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$APPMANIFEST"
+          fi
+          if ! grep -q 'android.permission.POST_NOTIFICATIONS' "$APPMANIFEST"; then
+            sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' "$APPMANIFEST"
+          fi
+          if ! grep -q 'android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING' "$APPMANIFEST"; then
+            sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>\n    <application#' "$APPMANIFEST"
+          fi
+          # flutter_foreground_task service (app ke manifest mein declare karna zaroori)
+          if ! grep -q 'com.pravera.flutter_foreground_task.service.ForegroundService' "$APPMANIFEST"; then
+            sed -i 's#</application>#        <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService" android:foregroundServiceType="remoteMessaging" android:exported="false" />\n    </application>#' "$APPMANIFEST"
+          fi
+          # notification status icons (admin / wifi / wifi-off) — PNG drawables
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p android/app/src/main/res/drawable-$d
+            cp scripts/status_icons/drawable-$d/*.png android/app/src/main/res/drawable-$d/
+          done
+          # admin avatar (notification large icon ke liye, optional)
+          mkdir -p android/app/src/main/res/drawable
+          cp scripts/status_icons/drawable/admin_avatar.png android/app/src/main/res/drawable/ 2>/dev/null || true
+          if ! grep -q 'android:name="ic_stat_wifi"' "$APPMANIFEST"; then
+            sed -i 's#</application>#        <meta-data android:name="ic_stat_wifi" android:resource="@drawable/ic_stat_wifi"/>\n        <meta-data android:name="ic_stat_wifi_off" android:resource="@drawable/ic_stat_wifi_off"/>\n    </application>#' "$APPMANIFEST"
+          fi
+          if ! grep -q 'usesCleartextTraffic' "$APPMANIFEST"; then
+            sed -i 's#<application#<application android:usesCleartextTraffic="true"#' "$APPMANIFEST"
+          fi
+          grep -n 'applicationId\|android:label\|usesCleartextTraffic\|INTERNET' "$APPMANIFEST"
+
+      - name: Patch native quick-reply (BroadcastReceiver + MethodChannel)
+        run: python3 scripts/patch_native_qr.py
+
+      - name: Setup release signing (OFFICIAL com.jaat.wifi keystore)
+        run: |
+          echo "${{ secrets.JAAT_OFFICIAL_KEYSTORE_B64 }}" | base64 -d > android/jaat-official-release.jks
+          cat > android/key.properties <<'EOF'
+          storeFile=jaat-official-release.jks
+          storePassword=${{ secrets.JAAT_OFFICIAL_KEYSTORE_PASS }}
+          keyAlias=jaat
+          keyPassword=${{ secrets.JAAT_OFFICIAL_KEYSTORE_PASS }}
+          EOF
+          chmod 600 android/jaat-official-release.jks
+          ls -la android/jaat-official-release.jks
+
+      - name: Patch build.gradle (release signing + minify + shrink)
+        run: python3 scripts/patch_gradle.py
+
+      - name: Write proguard rules (Flutter plugin keep)
+        run: |
+          cat > android/app/proguard-rules.pro <<'EOF'
+          # Flutter engine + plugins that use reflection / pinning (R8-safe)
+          -keep class io.flutter.** { *; }
+          -keep class com.ryanheise.** { *; }
+          -keep class com.arthenica.** { *; }
+          -keep class com.llfbandit.** { *; }
+          -keep class com.baseflow.** { *; }
+          -keep class com.simform.** { *; }
+          -keep class com.jaatwifi.** { *; }
+          -keep class com.dexterous.** { *; }
+          -keep class com.pravera.** { *; }
+          # Gson (flutter_local_notifications scheduled notifications) needs generic
+          # signatures at runtime. Without Signature, R8 strips them and the boot
+          # receiver dies with "Missing type parameter" on app start.
+          -keepattributes Signature
+          -keepattributes *Annotation*
+          -keep class com.google.gson.** { *; }
+          -keep class com.dexterous.flutterlocalnotifications.** { *; }
+          # Play Core classes referenced by Flutter deferred components (not bundled) -> dontwarn
+          -dontwarn com.google.android.play.core.**
+          -dontwarn com.google.android.play.core.splitcompat.**
+          -dontwarn com.google.android.play.core.splitinstall.**
+          -dontwarn com.google.android.play.core.tasks.**
+          EOF
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Generate launcher icons
+        run: dart run flutter_launcher_icons
+
+      - name: Widget tests (free UI state + banner)
+        run: flutter test test/free_ui_state_test.dart
+
+      - name: Build universal release APK (fallback for old clients)
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --dart-define BUILD_SHA=$(git rev-parse --short=7 HEAD)
+
+      - name: Build per-ABI release APKs (~20MB each, auto-selected by app)
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --dart-define BUILD_SHA=$(git rev-parse --short=7 HEAD)
+
+      - name: List outputs
+        run: ls -la build/app/outputs/flutter-apk/
+
+      - name: Verify APK signature (fail build if bad) + checksums + release names
+        run: |
+          set -e
+          # apksigner PATH mein nahi hota — build-tools/<ver>/apksigner chahiye
+          APKSIGNER="$(command -v apksigner || true)"
+          if [ -z "$APKSIGNER" ]; then
+            SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            APKSIGNER="$(find "$SDK/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -1)"
+          fi
+          if [ -z "$APKSIGNER" ]; then echo "apksigner nahi mila"; exit 1; fi
+          echo "apksigner: $APKSIGNER"
+
+          VER=$(awk '/^version:/{print $2}' pubspec.yaml | cut -d+ -f1)
+          CODE=$(awk '/^version:/{print $2}' pubspec.yaml | cut -d+ -f2)
+          echo "version=$VER code=$CODE"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
+          OUT=build/app/outputs/flutter-apk
+
+          # Signature verify — digest match na ho to CI RED (corrupt/bad build)
+          for a in app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-release.apk; do
+            "$APKSIGNER" verify --verbose --print-certs "$OUT/$a"
+          done
+
+          # Release asset names — 3 type: arm64, arm32, universal.
+          # JAAT-WiFi-latest.apk = UNIVERSAL (OTA isi ko serve karta hai, taake
+          # arm32 purane phone bhi bina alag raste ke install kar sakein).
+          cp "$OUT/app-arm64-v8a-release.apk"  "JAAT-WiFi-${CODE}-arm64.apk"
+          cp "$OUT/app-armeabi-v7a-release.apk" "JAAT-WiFi-${CODE}-arm32.apk"
+          # Universal sirf EK naam se (OTA wala) — pehle -universal + latest
+          # dono the = double release.
+          cp "$OUT/app-release.apk"            "JAAT-WiFi-latest.apk"
+          ( cd "$OUT" && sha256sum app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-release.apk ) > "SHA256SUMS-${CODE}.txt"
+
+          echo "SHA256:"; cat "SHA256SUMS-${CODE}.txt"
+          echo "size arm64: $(stat -c%s "JAAT-WiFi-${CODE}-arm64.apk")"
+          echo "size arm32: $(stat -c%s "JAAT-WiFi-${CODE}-arm32.apk")"
+          echo "size universal: $(stat -c%s "JAAT-WiFi-latest.apk")"
+
+      - name: Upload universal APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jaat-wifi-official-release-universal
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload per-ABI APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: jaat-wifi-official-release-splits
+          path: |
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release (official format)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}-${{ env.CODE }}
+          name: JAAT WiFi ${{ env.VER }} (${{ env.CODE }})
+          body: |
+            Official JAAT WiFi build (com.jaat.wifi) — 3 APK: arm64, arm32, universal
+            (universal ka naam JAAT-WiFi-latest.apk hai, OTA isi ko serve karta hai).
+            Signature: v1+v2+v3 (apksigner verify CI mein pass hua).
+            SHA256SUMS dekhein — download ke baad match karein.
+          files: |
+            JAAT-WiFi-${{ env.CODE }}-arm64.apk
+            JAAT-WiFi-${{ env.CODE }}-arm32.apk
+            JAAT-WiFi-latest.apk
+            SHA256SUMS-${{ env.CODE }}.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
