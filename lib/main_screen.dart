@@ -1046,31 +1046,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // JAAT WiFi monogram — gradient tile with signal-reactive 3D emoji.
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [cs.primary, cs.secondary],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: cs.primary.withValues(alpha: .28),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: ValueListenableBuilder<_SigInfo?>(
-                    valueListenable: _sigN,
-                    builder: (_, si, __) => _SignalEmoji(
-                      asset: _emojiForSignal(si),
-                      size: 30,
-                    ),
+                // JAAT WiFi monogram — signal-reactive 3D emoji, alone (no box).
+                ValueListenableBuilder<_SigInfo?>(
+                  valueListenable: _sigN,
+                  builder: (_, si, __) => _SignalEmoji(
+                    asset: _emojiForSignal(si),
+                    size: 40,
                   ),
                 ),
                 const SizedBox(width: 12),
