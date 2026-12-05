@@ -803,34 +803,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 9,
-            height: 9,
-            decoration:
-                BoxDecoration(color: cs.primary, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: ShaderMask(
-                shaderCallback: (r) => LinearGradient(
-                  colors: [cs.primary, cs.secondary],
-                ).createShader(r),
-                child: const Text(
-                  'JAAT WiFi',
-                  maxLines: 1,
-                  style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: -0.4),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
           if ((d?.wx['temp'] ?? 0) != 0) _weatherPill(d!),
           const SizedBox(width: 8),
           Container(
@@ -850,7 +822,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                   color: cs.onSurfaceVariant),
             ),
           ),
-          const SizedBox(width: 8),
+          const Spacer(),
           IconButton(
             onPressed: _openRemediation,
             icon: const Icon(Icons.help_outline_rounded, size: 22),
@@ -1063,23 +1035,67 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                // JAAT WiFi monogram — gradient tile with bold 'J'.
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [cs.primary, cs.secondary],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: cs.primary.withValues(alpha: .28),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Text(
+                      'J',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: cs.onPrimary,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Assalam-o-Alaikum,',
-                          style: jsty(
-                              size: 11.5,
-                              weight: FontWeight.w600,
-                              color: cs.onSurfaceVariant)),
+                      // 'JAAT WiFi' brand lockup — gradient text.
+                      ShaderMask(
+                        shaderCallback: (r) => LinearGradient(
+                          colors: [cs.primary, cs.secondary],
+                        ).createShader(r),
+                        child: const Text(
+                          'JAAT WiFi',
+                          maxLines: 1,
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: -0.4,
+                              height: 1.1),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
                       Text(
                         displayName(d?.name),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: jsty(
-                            size: 20,
-                            weight: FontWeight.w800,
-                            color: cs.onSurface),
+                            size: 12,
+                            weight: FontWeight.w600,
+                            color: cs.onSurfaceVariant),
                       ),
                     ],
                   ),
