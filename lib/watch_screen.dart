@@ -11,7 +11,11 @@ import 'ui/theme/app_colors.dart';
 import 'ui/widgets/theme_sheet.dart';
 
 class WatchScreen extends StatefulWidget {
-  const WatchScreen({super.key});
+  const WatchScreen({super.key, this.embedded = false});
+
+  /// Bottom-nav tab ke andar embed hone par: back button nahi, title 'Videos'.
+  final bool embedded;
+
   @override
   State<WatchScreen> createState() => _WatchScreenState();
 }
@@ -95,12 +99,15 @@ class _WatchScreenState extends State<WatchScreen> {
 
   PreferredSizeWidget _header(BuildContext context) {
     return AppBar(
-      leading: IconButton(
-        onPressed: () => Navigator.of(context).pop(),
-        icon: const Icon(Icons.arrow_back_rounded),
-        tooltip: 'Back',
-      ),
-      title: const Text('Watch / Videos'),
+      automaticallyImplyLeading: false,
+      leading: widget.embedded
+          ? null
+          : IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.arrow_back_rounded),
+              tooltip: 'Back',
+            ),
+      title: Text(widget.embedded ? 'Videos' : 'Watch / Videos'),
       actions: [
         IconButton(
           onPressed: () => _load(reset: true),

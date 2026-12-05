@@ -13,7 +13,6 @@ import 'app_info_dialog.dart';
 import 'chat_list_screen.dart';
 import 'chat_screen.dart';
 import 'free_banner.dart';
-import 'friend_add.dart';
 import 'location_reporter.dart';
 import 'remediation_screen.dart';
 import 'sync_service.dart';
@@ -62,7 +61,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   AppData? _data;
   List<AlertItem> _alerts = [];
   MatrixSession? _mx;
-  // Bottom nav: 0 Home · 1 Add Friend · 2 Chats · 3 Info
+  // Bottom nav: 0 Home · 1 Videos · 2 Chats · 3 Info
   int _tab = 0;
   String? _myAvatarMxc; // Home tab ka icon (apni profile picture)
   // Online/last-seen + badge ab SyncService se aate hain (global sync loop).
@@ -551,10 +550,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_add_alt_1_rounded,
-                color: cs.onSurfaceVariant),
-            selectedIcon: Icon(Icons.person_add_alt_1_rounded, color: cs.primary),
-            label: 'Add Friend',
+            icon: Icon(Icons.video_library_rounded, color: cs.onSurfaceVariant),
+            selectedIcon: Icon(Icons.video_library_rounded, color: cs.primary),
+            label: 'Videos',
           ),
           NavigationDestination(
             icon: _chatTabIcon(cs, svcUnread()),
@@ -610,7 +608,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget _tabBody() {
     switch (_tab) {
       case 1:
-        return _addFriendTab();
+        return _videosTab();
       case 2:
         return _chatsTab();
       case 3:
@@ -619,6 +617,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         return _homeTab();
     }
   }
+
+  /// Videos tab — wahi WatchScreen, lekin tab ke andar (back button ke baghair).
+  Widget _videosTab() => const WatchScreen(embedded: true);
 
   Widget _homeTab() {
     final cs = Theme.of(context).colorScheme;
@@ -651,74 +652,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       switchOutCurve: Curves.easeIn,
       child: child,
     );
-  }
-
-  /// Add Friend tab — wahi dialog jo Chats hub se khulta hai.
-  Widget _addFriendTab() {
-    final cs = Theme.of(context).colorScheme;
-    final s = _mx;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer.withValues(alpha: .5),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.person_add_alt_1_rounded,
-                    size: 34, color: cs.onPrimaryContainer),
-              ),
-              const SizedBox(height: 16),
-              Text('Dost add karein',
-                  style: jsty(
-                      size: 18, weight: FontWeight.w800, color: cs.onSurface)),
-              const SizedBox(height: 6),
-              Text(
-                'Dost ki Personal ID daalein — wohi ID jo Info tab mein hai. '
-                'Dono log isi Jaat WiFi par hone chahiye.',
-                textAlign: TextAlign.center,
-                style: jsty(size: 12.5, color: cs.onSurfaceVariant, height: 1.5),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: s == null
-                      ? () {
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                              content: Text('Chat register ho raha hai...')));
-                          _warmupMatrix();
-                        }
-                      : () => _addFriendFromTab(s),
-                  icon: const Icon(Icons.person_add_alt_1, size: 18),
-                  label: Text(s == null ? 'Register ho raha hai...' : 'ID se add karein',
-                      style: jsty(size: 14, weight: FontWeight.w700)),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _addFriendFromTab(MatrixSession s) async {
-    final fr = await showAddFriendDialog(
-        context: context, session: s, sync: SyncService.I);
-    if (fr != null && mounted) {
-      setState(() => _tab = 2); // add hone ke baad Chats khul jaye
-    }
   }
 
   /// Chats tab — Chats hub (admin pinned + friend list).
@@ -827,7 +760,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             valueListenable: _liveN,
             builder: (_, v, __) => _banner(v) ?? const SizedBox.shrink(),
           ),
-          _watchCard(),
           if (_upd != null) _updateCard(_upd!),
         ],
       ),
@@ -1726,63 +1658,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
     _retimer();
     await _pollInfo(); // tasdeeq + fresh
-  }
-
-  /// Watch / Videos card — server ke video server (8093) ki native screen.
-  /// Bottom-nav redesign mein button reh gaya tha; ab wapas laga diya.
-  Widget _watchCard() {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: cs.secondaryContainer,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const WatchScreen()),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: cs.secondary,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(Icons.play_circle_fill_rounded,
-                      color: cs.onSecondary, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Watch / Videos',
-                          style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                              color: cs.onSecondaryContainer)),
-                      const SizedBox(height: 2),
-                      Text(
-                        'News · Naat · Cartoon — dekhein',
-                        style: TextStyle(
-                            fontSize: 12, color: cs.onSecondaryContainer),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded,
-                    color: cs.onSecondaryContainer),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   // ---------- update ----------
