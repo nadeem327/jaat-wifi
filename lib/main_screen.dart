@@ -15,6 +15,7 @@ import 'chat_screen.dart';
 import 'free_banner.dart';
 import 'friend_add.dart';
 import 'location_reporter.dart';
+import 'remediation_screen.dart';
 import 'sync_service.dart';
 import 'theme.dart';
 import 'ui_state.dart';
@@ -918,10 +919,33 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ),
           ),
           const SizedBox(width: 8),
+          IconButton(
+            onPressed: _openRemediation,
+            icon: const Icon(Icons.help_outline_rounded, size: 22),
+            tooltip: 'Remediation',
+            visualDensity: VisualDensity.compact,
+          ),
           const ThemeButton(),
         ],
       ),
     );
+  }
+
+  void _openRemediation() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => RemediationScreen(
+        data: _liveN,
+        onCollect: () {
+          _collectFree();
+        },
+        onContactAdmin: () {
+          _openChat();
+        },
+        onReconnect: () {
+          _pollInfo();
+        },
+      ),
+    ));
   }
 
   Widget _weatherPill(AppData d) {
