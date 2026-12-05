@@ -1371,8 +1371,6 @@ class SyncService {
   }
 
   // ---------- friend chat (Phase 2) — public API ----------
-  FriendRoom? getFriend(String roomId) => friendRooms[roomId];
-
   // Add button — naya friend room register karo. Same friend dobara add karne par
   // naya room nahi — pehle wala hi wapas diya jata hai (dedupe by friendId).
   FriendRoom? addFriendRoom(String roomId, {String friendId = ''}) {
@@ -1488,49 +1486,6 @@ class SyncService {
       _bumpFriends();
     } catch (_) {} finally {
       fr.loadingOlder = false;
-    }
-  }
-
-  // dost ko text bhejo (friend room mein). Admin sendText se alag — roomId param.
-  Future<void> sendToRoom(String roomId, String text) async {
-    final body = text.trim();
-    if (body.isEmpty) return;
-    final s = session;
-    final fr = friendRooms[roomId];
-    if (s == null || fr == null) return;
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final txn = '${nowMs}_${_txnSeq++}';
-    final localId = '_local_$txn';
-    final local = ChatMsg(localId, nowMs, true, true, false, {'msgtype': 'm.text', 'body': body}, txn);
-    final list = List<ChatMsg>.from(fr.msgs.value);
-    list.add(local);
-    list.sort((a, b) => a.ts.compareTo(b.ts));
-    fr.msgs.value = list;
-    try {
-      final resp = await Api.mxPut(s.hs, s.token,
-          '/rooms/${Uri.encodeComponent(roomId)}/send/m.room.message/$txn',
-          {'msgtype': 'm.text', 'body': body});
-      final eid = (resp['event_id'] ?? '') as String;
-      if (eid.isNotEmpty) {
-        final l2 = List<ChatMsg>.from(fr.msgs.value);
-        final i = l2.indexWhere((x) => x.id == localId);
-        if (i >= 0) {
-          final m = l2[i];
-          l2[i] = ChatMsg(eid, m.ts, true, false, false, m.c, m.txn);
-          fr.seenIds.add(eid);
-          l2.sort((a, b) => a.ts.compareTo(b.ts));
-          fr.msgs.value = l2;
-        }
-      }
-    } catch (_) {
-      final l2 = List<ChatMsg>.from(fr.msgs.value);
-      final i = l2.indexWhere((x) => x.id == localId);
-      if (i >= 0) {
-        final m = l2[i];
-        l2[i] = ChatMsg(m.id, m.ts, true, false, true, m.c, m.txn);
-        l2.sort((a, b) => a.ts.compareTo(b.ts));
-        fr.msgs.value = l2;
-      }
     }
   }
 

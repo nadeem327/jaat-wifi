@@ -1635,9 +1635,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Future<void> _collectFree() async {
     if (_freeBusy || _mac == null || _key == null) return;
     setState(() => _freeBusy = true);
-    final r = await Api.freeCollect(_mac!, _key!);
+    FreeResult? r;
+    try {
+      r = await Api.freeCollect(_mac!, _key!);
+    } finally {
+      if (mounted) setState(() => _freeBusy = false);
+    }
     if (!mounted) return;
-    setState(() => _freeBusy = false);
     final res = r?.res ?? 'ERR';
     // Toast sirf pehli baar OK par (C1) — RECONNECTED par khamosh.
     if (res == 'OK') {
