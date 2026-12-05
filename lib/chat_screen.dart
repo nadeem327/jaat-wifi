@@ -59,7 +59,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!_friendMode) return 'Admin';
     final n = _friendRoom?.displayName.trim() ?? '';
     if (n.isNotEmpty) return n;
-    return shortIdFromUserId(widget.friendRoomId ?? '');
+    // friendId abhi resolve nahi hua — room id (!xxxx) na dikhao, dost.
+    return 'Dost';
   }
 
   final _scroll = ScrollController();
@@ -291,7 +292,9 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     // chat khula hai -> aakhri INCOMING message read (double-tick + badge 0).
     // Apne message par read receipt nahi jata — wo peer parhta hai, hum nahi.
-    if (list.isNotEmpty && svc.chatVisible.value) _markLatestIncoming(list);
+    if (list.isNotEmpty && svc.chatVisible.value && !svc.background) {
+      _markLatestIncoming(list);
+    }
   }
 
   /// Aakhri incoming (peer) message ko read mark karo. Sab apne hi hon to kuch

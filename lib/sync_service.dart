@@ -410,6 +410,9 @@ class SyncService {
     _background = b;
   }
 
+  /// App background me hai ya nahi — notification + read ka faisla isi se.
+  bool get background => _background;
+
   // app background -> sync pause (loop 300ms sleep), foreground -> foran wapas.
   void pause() {
     if (_paused) return;
@@ -772,7 +775,7 @@ class SyncService {
           mine: false,
           background: _background,
           seeded: _seeded,
-          chatVisible: activeFriendRoom.value == fr.roomId,
+          chatVisible: (activeFriendRoom.value == fr.roomId) && !_background,
         )) {
       markNotified(notifId ?? '');
       qrLog('FRIEND notify id=${notifId ?? ''}');
@@ -1253,6 +1256,7 @@ class SyncService {
 
   void _addLocal(ChatMsg m, {String? roomId}) {
     final fr = roomId != null ? friendRooms[roomId] : null;
+    if (roomId != null && fr == null) return; // room gayab — admin list mein mat bhejo
     final target = fr?.msgs ?? msgs;
     final list = List<ChatMsg>.from(target.value);
     list.add(m);
@@ -1274,6 +1278,7 @@ class SyncService {
       return;
     }
     final fr = roomId != null ? friendRooms[roomId] : null;
+    if (roomId != null && fr == null) return; // room gayab — admin mein update mat karo
     final target = fr?.msgs ?? msgs;
     final list = List<ChatMsg>.from(target.value);
     final i = list.indexWhere((x) => x.id == localId);
@@ -1295,6 +1300,7 @@ class SyncService {
 
   void _resolvePending(String localId, {required bool failed, String? roomId}) {
     final fr = roomId != null ? friendRooms[roomId] : null;
+    if (roomId != null && fr == null) return; // room gayab — admin mein update mat karo
     final target = fr?.msgs ?? msgs;
     final list = List<ChatMsg>.from(target.value);
     final i = list.indexWhere((x) => x.id == localId);

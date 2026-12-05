@@ -19,7 +19,9 @@ UiState uiStateOf(AppData? d, {int netFails = 0, DateTime? lastSync}) {
   if (state == 'active') return UiState.paid;
   if (st == 'active') return UiState.freeActive;
   if (st == 'done') return UiState.freeDone;
-  if (st == 'none' && state == 'expired') return UiState.noneExpired;
+  if (st == 'none' && (state == 'expired' || state == 'authenticated')) {
+    return UiState.noneExpired;
+  }
   return UiState.unknown;
 }
 
