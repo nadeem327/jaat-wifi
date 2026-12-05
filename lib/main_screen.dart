@@ -1091,8 +1091,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           : 'Free user · Connecting...';
       statusColor = ac.success;
     } else if (us == UiState.freeDone) {
-      // Free 500MB quota khatam (kicked) — internet nahi hai, "Connected" nahi.
-      statusTxt = 'Free data khatam — aaj ka 500MB use ho gaya';
+      // Free 500MB quota khatam (kicked) / peak band — reason se message alag.
+      final fReason = (d?.free is Map) ? ((d!.free['reason'] ?? '') as String) : '';
+      statusTxt = fReason == 'peak'
+          ? 'Peak hours (5pm-10:30pm) mein free data band'
+          : 'Free data khatam — aaj ka 500MB use ho gaya';
       statusColor = cs.error;
     } else if (us == UiState.offline) {
       statusTxt = 'WiFi se connect karein';
@@ -1357,11 +1360,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final f = d.free;
     final used = ((f['used'] ?? 0) as num).toDouble();
     final limit = ((f['limit'] ?? 524288000) as num).toDouble();
+    final leftBytes = ((f['left_bytes'] ?? 0) as num).toDouble();
     final leftSec = ((f['left_secs'] ?? 0) as num).toInt();
+    final reason = (f['reason'] ?? '') as String;
     final pct = limit > 0 ? (used / limit).clamp(0.0, 1.0) : 0.0;
     final over = used > limit;
     final mb = (used / 1048576).round();
     final limMb = (limit / 1048576).round();
+    final leftMb = (leftBytes / 1048576).round();
     final fh = leftSec ~/ 3600, fm = (leftSec % 3600) ~/ 60;
     final timeTxt = fh > 0 ? '${fh}h ${fm}m' : '${fm}m';
     return Padding(
@@ -1381,7 +1387,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               size: 104,
             ),
             label: 'Aaj ka time',
-            sub: Text('Aaj raat 12 baje tak',
+            sub: Text(reason == 'peak' ? 'Peak end tak (10:30)' : 'Aaj raat 12 baje tak',
                 style: jsty(size: 10, color: cs.onSurfaceVariant)),
           )),
           const SizedBox(width: 8),
@@ -1397,7 +1403,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               textColor: cs.onSurface,
               size: 104,
             ),
-            label: '$mb MB used · ${limMb - mb} MB baqi',
+            label: '$mb MB used · $leftMb MB baqi',
             sub: Text(over ? 'limit cross' : 'Data usage',
                 style: jsty(
                     size: 10,
