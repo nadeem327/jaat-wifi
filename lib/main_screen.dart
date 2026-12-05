@@ -1686,6 +1686,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         'pray': _data?.pray ?? const {},
         'free': r.free,
         'conn': r.conn,
+        'stale': _data?.stale,
       });
       setState(() => _data = nd);
     }

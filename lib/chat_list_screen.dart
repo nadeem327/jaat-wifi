@@ -526,19 +526,4 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  Widget _badge(ColorScheme cs, int count) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 5),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: cs.error,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(
-        count > 9 ? '9+' : '$count',
-        style: jsty(size: 10, weight: FontWeight.w800, color: cs.onError),
-      ),
-    );
-  }
 }

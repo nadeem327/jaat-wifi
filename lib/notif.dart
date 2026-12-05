@@ -8,13 +8,14 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'app_config.dart';
 
 // ---- Quick-reply DIAGNOSTICS (/qrlog) ----
 // Quick reply bg isolate mein kyun fail hota hai — asli wajah jaan-ne ke liye
 // har step server ke /qrlog endpoint par log hota hai. `m` URL-encoded string.
 // ⚠️ Yahan SIRF step/length log karo — message ka text, homeserver, roomId ya
 // token kabhi nahi (plain HTTP par jata hai, server log mein reh jata hai).
-const String _kQrLogUrl = 'http://192.168.20.146:8100/qrlog';
+const String _kQrLogUrl = '${AppConfig.server}/qrlog';
 void _qrLog(String m) {
   try {
     unawaited(http.get(Uri.parse('$_kQrLogUrl?m=${Uri.encodeComponent(m)}'))
