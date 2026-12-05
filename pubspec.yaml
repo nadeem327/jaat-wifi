@@ -1,7 +1,7 @@
 name: exp
 description: JAAT WiFi - native Flutter app for the JAAT WiFi hotspot
 publish_to: 'none'
-version: 2.37.6+6082
+version: 2.37.7+6083
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
