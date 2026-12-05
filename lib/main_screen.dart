@@ -982,6 +982,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   // ---------- hero ----------
+  // Signal strength -> monogram 3D emoji (good/ok/mid/weak/off).
+  String _emojiForSignal(_SigInfo? si) {
+    if (_netDown) return 'assets/emoji/off.png';
+    final sig = si?.dbm;
+    if (sig == null) return 'assets/emoji/mid.png';
+    if (sig >= -60) return 'assets/emoji/good.png';
+    if (sig >= -70) return 'assets/emoji/ok.png';
+    if (sig >= -78) return 'assets/emoji/mid.png';
+    return 'assets/emoji/weak.png';
+  }
+
   Widget _hero(AppData? d) {
     final cs = Theme.of(context).colorScheme;
     final ac = context.appColors;
@@ -1035,7 +1046,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // JAAT WiFi monogram — gradient tile with bold 'J'.
+                // JAAT WiFi monogram — gradient tile with signal-reactive 3D emoji.
                 Container(
                   width: 46,
                   height: 46,
@@ -1054,15 +1065,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
-                  child: Center(
-                    child: Text(
-                      'J',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        color: cs.onPrimary,
-                        letterSpacing: -0.5,
-                      ),
+                  child: ValueListenableBuilder<_SigInfo?>(
+                    valueListenable: _sigN,
+                    builder: (_, si, __) => _SignalEmoji(
+                      asset: _emojiForSignal(si),
+                      size: 30,
                     ),
                   ),
                 ),
@@ -1810,6 +1817,54 @@ class _SigInfo {
   final num? dbm;
   final String? band;
   _SigInfo(this.dbm, this.band);
+}
+
+/// Signal-reactive monogram emoji — halka wiggle/bounce animation (loop).
+class _SignalEmoji extends StatefulWidget {
+  final String asset;
+  final double size;
+  const _SignalEmoji({required this.asset, this.size = 30});
+  @override
+  State<_SignalEmoji> createState() => _SignalEmojiState();
+}
+
+class _SignalEmojiState extends State<_SignalEmoji>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+  late final Animation<double> _rot;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1800))
+      ..repeat();
+    _rot = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: -0.18), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: -0.18, end: 0.14), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 0.14, end: -0.10), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: -0.10, end: 0.07), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 0.07, end: 0.0), weight: 1),
+    ]).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _rot,
+      builder: (_, __) => Transform.rotate(
+        angle: _rot.value,
+        child: Image.asset(widget.asset,
+            width: widget.size, height: widget.size, fit: BoxFit.contain),
+      ),
+    );
+  }
 }
 
 // splash.html se aane wale HTML entities decode karo (Flutter Text unhe nahi

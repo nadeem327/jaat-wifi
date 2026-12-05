@@ -50,6 +50,7 @@ flutter:
   assets:
     - assets/fonts/
     - assets/icon/
+    - assets/emoji/
     - assets/admin_avatar.png
   fonts:
     - family: PlusJakartaSans
